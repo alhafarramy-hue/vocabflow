@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VocabFlow | Level Up Your English</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="icon" href="https://fav.farm/📚">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap');
+        body { font-family: 'Inter', sans-serif; background: #0f172a; color: white; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+        .progress-fill { transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+
+<div id="auth-overlay" class="fixed inset-0 bg-slate-950 z-50 flex items-center justify-center p-6">
+    <div class="glass p-8 rounded-3xl w-full max-w-sm text-center">
+        <h1 class="text-3xl font-800 text-indigo-400 mb-2">VocabFlow</h1>
+        <p class="text-slate-400 text-sm mb-8">Sign up to save your streak</p>
+        <input type="email" id="email" placeholder="Email" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 mb-3 outline-none focus:ring-2 focus:ring-indigo-500">
+        <input type="password" id="password" placeholder="Password" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 mb-6 outline-none focus:ring-2 focus:ring-indigo-500">
+        <button onclick="handleAuth('signup')" class="w-full bg-indigo-600 hover:bg-indigo-500 py-3 rounded-xl font-bold mb-3 transition-all">Create Account</button>
+        <button onclick="handleAuth('login')" class="w-full text-slate-400 text-sm hover:text-white transition-all">Already have an account? Login</button>
+    </div>
+</div>
+
+<div class="max-w-md w-full space-y-6">
+    <div class="flex justify-between items-end">
+        <div>
+            <h1 class="text-2xl font-800 tracking-tight text-indigo-400">VocabFlow</h1>
+            <p class="text-sm text-slate-400" id="level-text">Level: Novice</p>
+        </div>
+        <div class="flex gap-4 text-right">
+            <div>
+                <span class="text-[10px] font-bold text-slate-500 uppercase">Streak</span>
+                <p class="text-xl font-mono text-orange-400" id="streak">0</p>
+            </div>
+            <div>
+                <span class="text-[10px] font-bold text-slate-500 uppercase">Score</span>
+                <p class="text-xl font-mono text-emerald-400" id="score">000</p>
+            </div>
+        </div>
+    </div>
+   
+    <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden">
+        <div id="progress-bar" class="progress-fill bg-indigo-500 h-full w-0"></div>
+    </div>
+
+    <div class="glass rounded-3xl p-8 shadow-2xl relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-full bg-slate-900 h-1">
+            <div id="timer-bar" class="bg-rose-500 h-full w-full transition-all linear"></div>
+        </div>
+
+        <div id="type-tag" class="absolute top-6 right-6 text-[10px] uppercase tracking-widest bg-indigo-500/20 text-indigo-300 px-3 py-1 rounded-full border border-indigo-500/30">
+            Adjective
+        </div>
+
+        <div id="boss-badge" class="hidden text-center mb-2">
+            <span class="bg-amber-500/20 text-amber-400 text-[10px] font-bold px-3 py-1 rounded-md border border-amber-500/40 animate-pulse">
+                ⚠️ BOSS WORD: DOUBLE XP
+            </span>
+        </div>
+
+        <div class="space-y-2 mt-4 text-center">
+            <span id="instruction-label" class="text-slate-400 text-sm italic">Upgrade this word:</span>
+            <h2 id="display-word" class="text-5xl font-extrabold text-white">Happy</h2>
+        </div>
+
+        <div class="mt-8 space-y-4">
+            <input type="text" id="user-input" placeholder="Type here..."
+                class="w-full bg-slate-900/50 border border-slate-700 rounded-xl px-4 py-4 text-lg focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-center">
+           
+            <button id="check-btn" onclick="handleSubmission()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-4 rounded-xl shadow-lg shadow-indigo-500/20 transition-all active:scale-95">
+                Check Answer
+            </button>
+        </div>
+
+        <div id="result-area" class="mt-6 p-4 bg-slate-900/80 rounded-2xl hidden">
+            <div class="flex justify-between items-start mb-2">
+                <span id="feedback-icon" class="font-bold"></span>
+                <button onclick="playAudio()" id="audio-btn" class="hidden text-slate-400 hover:text-white">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                </button>
+            </div>
+            <p id="definition-text" class="text-sm text-slate-300 leading-relaxed italic"></p>
+        </div>
+    </div>
+
+    <div class="glass rounded-3xl p-6 shadow-xl">
+        <h3 class="text-indigo-400 font-bold uppercase tracking-widest text-xs mb-4">Global Leaderboard</h3>
+        <div id="leaderboard-list" class="space-y-3">
+            <p class="text-slate-500 text-xs">Login to see rankings...</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- DATABASE CONFIG ---
+    const supabaseUrl = 'https://gptdpjvwweqdajwqnyds.supabase.co';
+    const supabaseKey = 'sb_publishable_oFU7saOzEjCynF_Z7GB3lQ_gZBtv7i7';
+    const supabase = supabase.createClient(supabaseUrl, supabaseKey);
+
+    const dictionary = [
+        { basic: "happy", complex: "jubilant", type: "adjective", mode: "upgrade" },
+        { basic: "sad", complex: "melancholy", type: "adjective", mode: "upgrade" },
+        { basic: "eat", complex: "consume", type: "verb", mode: "upgrade" },
+        { basic: "small", complex: "minuscule", type: "adjective", mode: "upgrade" },
+        { basic: "scarcity", complex: "lack", type: "noun", mode: "simplify" },
+        { basic: "brave", complex: "audacious", type: "adjective", mode: "upgrade" },
+        { basic: "abundant", complex: "plentiful", type: "adjective", mode: "simplify" },
+        { basic: "noisy", complex: "vociferous", type: "adjective", mode: "upgrade" },
+        { basic: "beginner", complex: "neophyte", type: "noun", mode: "upgrade" }
+    ];
+
+    let current = 0;
+    let score = 0;
+    let streak = 0;
+    let lastPlayed = null;
+    let timeLeft = 15;
+    let timerInterval = null;
+    let isBoss = false;
+    let currentAudio = null;
+
+    // --- AUTH LOGIC ---
+    async function handleAuth(type) {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const { data, error } = type === 'signup' 
+            ? await supabase.auth.signUp({ email, password })
+            : await supabase.auth.signInWithPassword({ email, password });
+
+        if (error) alert(error.message);
+        else checkUser();
+    }
+
+    async function checkUser() {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+            document.getElementById('auth-overlay').classList.add('hidden');
+            loadRemoteData(user.id);
+            updateLeaderboard();
+        }
+    }
+
+    // --- DATA LOGIC ---
+    async function saveRemoteData() {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        await supabase.from('profiles').upsert({
+            id: user.id,
+            email: user.email,
+            score: score,
+            streak: streak,
+            current_word_index: current,
+            last_played: new Date()
+        });
+        updateLeaderboard();
+    }
+
+    async function loadRemoteData(userId) {
+        const { data } = await supabase.from('profiles').select('*').eq('id', userId).single();
+        if (data) {
+            score = data.score || 0;
+            streak = data.streak || 0;
+            current = data.current_word_index || 0;
+            updateStats();
+        }
+        updateUI();
+    }
+
+    async function updateLeaderboard() {
+        const { data } = await supabase.from('profiles').select('email, score').order('score', { ascending: false }).limit(5);
+        if (data) {
+            const list = document.getElementById('leaderboard-list');
+            list.innerHTML = data.map((p, i) => `
+                <div class="flex justify-between items-center bg-slate-900/40 p-3 rounded-xl border border-white/5">
+                    <div class="flex items-center gap-3">
+                        <span class="font-mono text-indigo-500 font-bold">#${i+1}</span>
+                        <span class="text-xs text-slate-300">${p.email.split('@')[0][0]}***@${p.email.split('@')[1]}</span>
+                    </div>
+                    <span class="font-mono text-emerald-400 font-bold text-sm">${p.score}</span>
+                </div>
+            `).join('');
+        }
+    }
+
+    // --- GAME LOGIC ---
+    function startTimer() {
+        clearInterval(timerInterval);
+        timeLeft = 15;
+        timerInterval = setInterval(() => {
+            timeLeft -= 0.1;
+            document.getElementById('timer-bar').style.width = `${(timeLeft / 15) * 100}%`;
+            if (timeLeft <= 0) handleSubmission(true);
+        }, 100);
+    }
+
+    function updateUI() {
+        const item = dictionary[current];
+        isBoss = (current + 1) % 5 === 0;
+        
+        document.getElementById('boss-badge').classList.toggle('hidden', !isBoss);
+        document.getElementById('display-word').innerText = item.mode === "upgrade" ? item.basic : item.complex;
+        document.getElementById('display-word').classList.toggle('text-amber-400', isBoss);
+        document.getElementById('instruction-label').innerText = item.mode === "upgrade" ? "Upgrade this word:" : "Simplify this word:";
+        document.getElementById('type-tag').innerText = item.type;
+        document.getElementById('user-input').value = "";
+        document.getElementById('result-area').classList.add('hidden');
+        document.getElementById('check-btn').disabled = false;
+        
+        startTimer();
+    }
+
+    async function handleSubmission(isTimeout = false) {
+        clearInterval(timerInterval);
+        document.getElementById('check-btn').disabled = true;
+        
+        const input = document.getElementById('user-input').value.trim().toLowerCase();
+        const item = dictionary[current];
+        const target = item.mode === "upgrade" ? item.complex : item.basic;
+        const isCorrect = !isTimeout && input === target.toLowerCase();
+        const xpGain = isBoss ? 30 : 15;
+
+        if (isCorrect) {
+            score += xpGain;
+            streak++;
+            document.getElementById('feedback-icon').innerText = `✨ Correct! +${xpGain}xp`;
+            document.getElementById('feedback-icon').className = "text-emerald-400";
+        } else {
+            document.getElementById('feedback-icon').innerText = isTimeout ? "⏰ Out of Time!" : "💡 Not quite!";
+            document.getElementById('feedback-icon').className = "text-rose-400";
+        }
+
+        const info = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${target}`).then(r => r.json()).catch(() => null);
+        document.getElementById('definition-text').innerText = `Answer: ${target}. ` + (info?.[0] ? info[0].meanings[0].definitions[0].definition : "");
+        document.getElementById('result-area').classList.remove('hidden');
+
+        updateStats();
+        saveRemoteData();
+
+        setTimeout(() => {
+            current = (current + 1) % dictionary.length;
+            updateUI();
+        }, 3500);
+    }
+
+    function updateStats() {
+        document.getElementById('score').innerText = score.toString().padStart(3, '0');
+        document.getElementById('streak').innerText = streak;
+        document.getElementById('progress-bar').style.width = `${score % 100}%`;
+        const levels = ["Novice", "Scholar", "Linguist", "Polyglot", "Master"];
+        document.getElementById('level-text').innerText = `Level: ${levels[Math.min(Math.floor(score / 100), 4)]}`;
+    }
+
+    // Allow Enter key to submit
+    document.getElementById('user-input').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') handleSubmission();
+    });
+
+    checkUser();
+</script>
+</body>
+</html>
