@@ -53,31 +53,18 @@
         <div class="absolute top-0 left-0 w-full bg-slate-900 h-1">
             <div id="timer-bar" class="bg-rose-500 h-full w-full transition-all linear"></div>
         </div>
-
-        <div id="type-tag" class="absolute top-6 right-6 text-[10px] uppercase tracking-widest bg-indigo-500/20 text-indigo-300 px-3 py-1 rounded-full border border-indigo-500/30">
-            Adjective
-        </div>
-
+        <div id="type-tag" class="absolute top-6 right-6 text-[10px] uppercase tracking-widest bg-indigo-500/20 text-indigo-300 px-3 py-1 rounded-full border border-indigo-500/30">Adjective</div>
         <div id="boss-badge" class="hidden text-center mb-2">
-            <span class="bg-amber-500/20 text-amber-400 text-[10px] font-bold px-3 py-1 rounded-md border border-amber-500/40 animate-pulse">
-                ⚠️ BOSS WORD: DOUBLE XP
-            </span>
+            <span class="bg-amber-500/20 text-amber-400 text-[10px] font-bold px-3 py-1 rounded-md border border-amber-500/40 animate-pulse">⚠️ BOSS WORD: DOUBLE XP</span>
         </div>
-
         <div class="space-y-2 mt-4 text-center">
             <span id="instruction-label" class="text-slate-400 text-sm italic">Upgrade this word:</span>
             <h2 id="display-word" class="text-5xl font-extrabold text-white">Happy</h2>
         </div>
-
         <div class="mt-8 space-y-4">
-            <input type="text" id="user-input" placeholder="Type here..."
-                class="w-full bg-slate-900/50 border border-slate-700 rounded-xl px-4 py-4 text-lg focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-center">
-           
-            <button id="check-btn" onclick="handleSubmission()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-4 rounded-xl shadow-lg shadow-indigo-500/20 transition-all active:scale-95">
-                Check Answer
-            </button>
+            <input type="text" id="user-input" placeholder="Type here..." class="w-full bg-slate-900/50 border border-slate-700 rounded-xl px-4 py-4 text-lg focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-center">
+            <button id="check-btn" onclick="handleSubmission()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-4 rounded-xl shadow-lg shadow-indigo-500/20 transition-all active:scale-95">Check Answer</button>
         </div>
-
         <div id="result-area" class="mt-6 p-4 bg-slate-900/80 rounded-2xl hidden">
             <div class="flex justify-between items-start mb-2">
                 <span id="feedback-icon" class="font-bold"></span>
@@ -99,9 +86,10 @@
 
 <script>
     // --- DATABASE CONFIG ---
-    const supabaseUrl = 'https://gptdpjvwweqdajwqnyds.supabase.co';
-    const supabaseKey = 'sb_publishable_oFU7saOzEjCynF_Z7GB3lQ_gZBtv7i7';
-    const supabase = supabase.createClient(supabaseUrl, supabaseKey);
+    const _supabaseUrl = 'https://gptdpjvwweqdajwqnyds.supabase.co';
+    const _supabaseKey = 'sb_publishable_oFU7saOzEjCynF_Z7GB3lQ_gZBtv7i7';
+    // Use a unique name to avoid declaration errors
+    const supabaseClient = supabase.createClient(_supabaseUrl, _supabaseKey);
 
     const dictionary = [
         { basic: "happy", complex: "jubilant", type: "adjective", mode: "upgrade" },
@@ -118,26 +106,23 @@
     let current = 0;
     let score = 0;
     let streak = 0;
-    let lastPlayed = null;
     let timeLeft = 15;
     let timerInterval = null;
     let isBoss = false;
-    let currentAudio = null;
 
-    // --- AUTH LOGIC ---
     async function handleAuth(type) {
         const email = document.getElementById('email').value;
         const password = document.getElementById('password').value;
         const { data, error } = type === 'signup' 
-            ? await supabase.auth.signUp({ email, password })
-            : await supabase.auth.signInWithPassword({ email, password });
+            ? await supabaseClient.auth.signUp({ email, password })
+            : await supabaseClient.auth.signInWithPassword({ email, password });
 
         if (error) alert(error.message);
         else checkUser();
     }
 
     async function checkUser() {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await supabaseClient.auth.getUser();
         if (user) {
             document.getElementById('auth-overlay').classList.add('hidden');
             loadRemoteData(user.id);
@@ -145,23 +130,21 @@
         }
     }
 
-    // --- DATA LOGIC ---
     async function saveRemoteData() {
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await supabaseClient.auth.getUser();
         if (!user) return;
-        await supabase.from('profiles').upsert({
+        await supabaseClient.from('profiles').upsert({
             id: user.id,
             email: user.email,
             score: score,
             streak: streak,
-            current_word_index: current,
-            last_played: new Date()
+            current_word_index: current
         });
         updateLeaderboard();
     }
 
     async function loadRemoteData(userId) {
-        const { data } = await supabase.from('profiles').select('*').eq('id', userId).single();
+        const { data } = await supabaseClient.from('profiles').select('*').eq('id', userId).single();
         if (data) {
             score = data.score || 0;
             streak = data.streak || 0;
@@ -172,7 +155,7 @@
     }
 
     async function updateLeaderboard() {
-        const { data } = await supabase.from('profiles').select('email, score').order('score', { ascending: false }).limit(5);
+        const { data } = await supabaseClient.from('profiles').select('email, score').order('score', { ascending: false }).limit(5);
         if (data) {
             const list = document.getElementById('leaderboard-list');
             list.innerHTML = data.map((p, i) => `
@@ -187,7 +170,6 @@
         }
     }
 
-    // --- GAME LOGIC ---
     function startTimer() {
         clearInterval(timerInterval);
         timeLeft = 15;
@@ -201,7 +183,6 @@
     function updateUI() {
         const item = dictionary[current];
         isBoss = (current + 1) % 5 === 0;
-        
         document.getElementById('boss-badge').classList.toggle('hidden', !isBoss);
         document.getElementById('display-word').innerText = item.mode === "upgrade" ? item.basic : item.complex;
         document.getElementById('display-word').classList.toggle('text-amber-400', isBoss);
@@ -210,14 +191,12 @@
         document.getElementById('user-input').value = "";
         document.getElementById('result-area').classList.add('hidden');
         document.getElementById('check-btn').disabled = false;
-        
         startTimer();
     }
 
     async function handleSubmission(isTimeout = false) {
         clearInterval(timerInterval);
         document.getElementById('check-btn').disabled = true;
-        
         const input = document.getElementById('user-input').value.trim().toLowerCase();
         const item = dictionary[current];
         const target = item.mode === "upgrade" ? item.complex : item.basic;
@@ -240,7 +219,6 @@
 
         updateStats();
         saveRemoteData();
-
         setTimeout(() => {
             current = (current + 1) % dictionary.length;
             updateUI();
@@ -255,10 +233,7 @@
         document.getElementById('level-text').innerText = `Level: ${levels[Math.min(Math.floor(score / 100), 4)]}`;
     }
 
-    // Allow Enter key to submit
-    document.getElementById('user-input').addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') handleSubmission();
-    });
+    document.getElementById('user-input').addEventListener('keypress', (e) => { if (e.key === 'Enter') handleSubmission(); });
 
     checkUser();
 </script>
